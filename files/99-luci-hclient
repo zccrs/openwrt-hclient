@@ -4,6 +4,8 @@ if [ -d /usr/share/luci/menu.d ] && [ -d /www/luci-static/resources/view ]; then
 	rm -f /usr/lib/lua/luci/controller/hclient.lua 2>/dev/null || true
 fi
 
+[ -x /usr/libexec/hclient-config-init ] && /usr/libexec/hclient-config-init
+
 mkdir -p /etc/hclient/state /root/.config
 if [ ! -L /root/.config/hportal-client ]; then
 	ln -sf /etc/hclient/state /root/.config/hportal-client 2>/dev/null || true

@@ -32,9 +32,10 @@ define Package/hclient-cli/description
   Lazycat Microserver (hportal) network service daemon, CLI tool, and LuCI Web UI for OpenWrt (amd64 / arm64 / riscv64).
 endef
 
-define Package/hclient-cli/conffiles
-/etc/config/hclient
-endef
+# /etc/config/hclient is NOT declared as a conffile on purpose: opkg would keep
+# the old file and print "Collected errors: resolve_conffiles ..." on every
+# upgrade of a locally modified config. preinst saves it and postinst restores
+# it via /usr/libexec/hclient-config-init instead.
 
 define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)
@@ -58,13 +59,15 @@ define Package/hclient-cli/install
 	$(INSTALL_DIR) $(1)/usr/libexec
 	$(INSTALL_BIN) ./files/hclient-call $(1)/usr/libexec/hclient-call
 	$(INSTALL_BIN) ./files/hclient-update $(1)/usr/libexec/hclient-update
+	$(INSTALL_BIN) ./files/hclient-config-init $(1)/usr/libexec/hclient-config-init
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) ./files/hclient.init $(1)/etc/init.d/hclient
 	$(INSTALL_BIN) ./files/hclient-update.init $(1)/etc/init.d/hclient-update
 	$(INSTALL_DIR) $(1)/usr/share/hclient
+	$(INSTALL_DATA) ./files/hclient.config $(1)/usr/share/hclient/hclient.config
 	echo "$(PKG_VERSION)-$(PKG_RELEASE)" > $(1)/usr/share/hclient/package-version
 	$(INSTALL_DIR) $(1)/etc/config
-	$(INSTALL_CONF) ./files/hclient.config $(1)/etc/config/hclient
+	$(INSTALL_DATA) ./files/hclient.config $(1)/etc/config/hclient
 	$(INSTALL_DIR) $(1)/etc/hclient/state
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_BIN) ./files/99-luci-hclient $(1)/etc/uci-defaults/99-luci-hclient
@@ -80,9 +83,24 @@ define Package/hclient-cli/install
 	$(INSTALL_DATA) ./files/luci/index.htm $(1)/usr/lib/lua/luci/view/hclient/index.htm
 endef
 
+define Package/hclient-cli/preinst
+#!/bin/sh
+[ -n "$$$$IPKG_INSTROOT" ] || {
+	if [ -f /etc/config/hclient ]; then
+		mkdir -p /etc/hclient
+		if ! cp -f /etc/config/hclient /etc/hclient/config.keep; then
+			echo "ERROR: failed to back up /etc/config/hclient" >&2
+			exit 1
+		fi
+	fi
+}
+exit 0
+endef
+
 define Package/hclient-cli/postinst
 #!/bin/sh
 [ -n "$$$$IPKG_INSTROOT" ] || {
+	[ -x /usr/libexec/hclient-config-init ] && /usr/libexec/hclient-config-init
 	if [ -x /etc/uci-defaults/99-luci-hclient ]; then
 		/etc/uci-defaults/99-luci-hclient && rm -f /etc/uci-defaults/99-luci-hclient
 	fi

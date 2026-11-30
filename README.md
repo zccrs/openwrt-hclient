@@ -105,7 +105,7 @@ uci commit hclient
 
 > **注意**：`update_enabled='0'` 会同时关闭定时检查与自动安装（手动检查/更新仍可用）；自动更新需要路由器可直连 `github.com` 且系统时间正确（HTTPS 证书校验）。
 >
-> **关于 `resolve_conffiles` 提示**：升级时 opkg 会保留现有的 `/etc/config/hclient`。若输出 `resolve_conffiles ... The new conffile will be placed at /etc/config/hclient-opkg`，表示新默认配置被放到 `/etc/config/hclient-opkg`，升级本身已经成功，可直接忽略或删除该文件。
+> **关于配置文件**：`/etc/config/hclient` 已不再声明为 opkg conffile，因此升级时不会再出现 `resolve_conffiles ... Collected errors` 提示。升级前 `preinst` 会把现有配置备份到 `/etc/hclient/config.keep`，安装完成后由 `/usr/libexec/hclient-config-init` 原样恢复；即使安装过程中断电，服务下次启动时也会自动恢复。旧版本遗留的 `/etc/config/hclient-opkg*` 会被自动清理。
 
 ---
 

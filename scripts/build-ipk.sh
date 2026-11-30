@@ -58,9 +58,11 @@ populate_common_files() {
 
 	cp -f "$ROOT_DIR/files/hclient-call" "$stage/usr/libexec/hclient-call"
 	cp -f "$ROOT_DIR/files/hclient-update" "$stage/usr/libexec/hclient-update"
+	cp -f "$ROOT_DIR/files/hclient-config-init" "$stage/usr/libexec/hclient-config-init"
 	cp -f "$ROOT_DIR/files/hclient.init" "$stage/etc/init.d/hclient"
 	cp -f "$ROOT_DIR/files/hclient-update.init" "$stage/etc/init.d/hclient-update"
 	cp -f "$ROOT_DIR/files/hclient.config" "$stage/etc/config/hclient"
+	cp -f "$ROOT_DIR/files/hclient.config" "$stage/usr/share/hclient/hclient.config"
 	cp -f "$ROOT_DIR/files/99-luci-hclient" "$stage/etc/uci-defaults/99-luci-hclient"
 	cp -f "$ROOT_DIR/files/luci/menu.json" "$stage/usr/share/luci/menu.d/luci-app-hclient.json"
 	cp -f "$ROOT_DIR/files/luci/acl.json" "$stage/usr/share/rpcd/acl.d/luci-app-hclient.json"
@@ -69,13 +71,15 @@ populate_common_files() {
 	cp -f "$ROOT_DIR/files/luci/index.htm" "$stage/usr/lib/lua/luci/view/hclient/index.htm"
 	printf '%s\n' "${PKG_VERSION}-${PKG_REL}" > "$stage/usr/share/hclient/package-version"
 
-	cat > "$stage/CONTROL/conffiles" << 'EOF'
-/etc/config/hclient
-EOF
+	# /etc/config/hclient is deliberately NOT listed in CONTROL/conffiles: opkg
+	# would print "Collected errors: resolve_conffiles ..." on every upgrade of
+	# a locally modified config. preinst saves the live file and postinst
+	# restores it via /usr/libexec/hclient-config-init instead.
 
 	cat > "$stage/CONTROL/postinst" << 'EOF'
 #!/bin/sh
 [ -n "$IPKG_INSTROOT" ] || {
+	[ -x /usr/libexec/hclient-config-init ] && /usr/libexec/hclient-config-init
 	if [ -x /etc/uci-defaults/99-luci-hclient ]; then
 		/etc/uci-defaults/99-luci-hclient && rm -f /etc/uci-defaults/99-luci-hclient
 	else
@@ -109,6 +113,7 @@ EOF
 	find "$stage" -type f -exec chmod 644 {} +
 	chmod 755 "$stage/usr/libexec/hclient-call"
 	chmod 755 "$stage/usr/libexec/hclient-update"
+	chmod 755 "$stage/usr/libexec/hclient-config-init"
 	chmod 755 "$stage/etc/init.d/hclient"
 	chmod 755 "$stage/etc/init.d/hclient-update"
 	chmod 755 "$stage/etc/uci-defaults/99-luci-hclient"
@@ -165,6 +170,16 @@ if [ -z "\$IPKG_INSTROOT" ]; then
 	if [ -n "\$HOST_ARCH" ] && [ "\$HOST_ARCH" != "$UNAME_ARCH" ]; then
 		echo "ERROR: Package is built for $arch ($UNAME_ARCH), but router CPU is \$HOST_ARCH" >&2
 		exit 1
+	fi
+
+	# /etc/config/hclient is not an opkg conffile; save the live file before
+	# unpacking so postinst can restore it byte for byte.
+	if [ -f /etc/config/hclient ]; then
+		mkdir -p /etc/hclient
+		if ! cp -f /etc/config/hclient /etc/hclient/config.keep; then
+			echo "ERROR: failed to back up /etc/config/hclient" >&2
+			exit 1
+		fi
 	fi
 fi
 exit 0

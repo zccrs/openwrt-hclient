@@ -398,12 +398,6 @@ do_install() {
 	CHK_AVAIL="false"
 	CHK_STATE="current"
 	write_state "$CHK_LATEST" "$CHK_CHECKED" "current" "已更新到 $CHK_INSTALLED"
-	case "$INSTALL_OUT" in
-		*resolve_conffiles*)
-			INSTALL_OUT="$INSTALL_OUT
-说明：上述 resolve_conffiles 提示不是错误。opkg 保留了现有 /etc/config/hclient，新默认配置位于 /etc/config/hclient-opkg（可删除，更新已成功）。"
-			;;
-	esac
 	return 0
 }
 

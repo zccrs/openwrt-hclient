@@ -8,6 +8,7 @@ PROG=/usr/bin/hclient-cli
 STATE_DIR=/etc/hclient/state
 
 ensure_dirs() {
+	[ -x /usr/libexec/hclient-config-init ] && /usr/libexec/hclient-config-init
 	mkdir -p "$STATE_DIR" /root/.config
 	if [ ! -L /root/.config/hportal-client ]; then
 		if [ -d /root/.config/hportal-client ]; then

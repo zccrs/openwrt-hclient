@@ -1,0 +1,34 @@
+#!/bin/sh
+# Restore /etc/config/hclient after an upgrade and clean opkg conffile debris.
+#
+# /etc/config/hclient is intentionally NOT an opkg conffile: opkg would keep the
+# old file and print "Collected errors: resolve_conffiles ..." on every upgrade
+# of a locally modified config. Instead, the preinst script copies the live
+# config to /etc/hclient/config.keep before unpacking, and this helper restores
+# it afterwards (also at service start, as a safety net for interrupted installs).
+
+DEFAULT=/usr/share/hclient/hclient.config
+CONFIG=/etc/config/hclient
+KEEP=/etc/hclient/config.keep
+
+restored=1
+
+if [ -s "$KEEP" ]; then
+	mkdir -p /etc/config 2>/dev/null || true
+	if cp -f "$KEEP" "$CONFIG" 2>/dev/null; then
+		chmod 644 "$CONFIG" 2>/dev/null || true
+		rm -f "$KEEP"
+	else
+		restored=0
+	fi
+elif [ ! -f "$CONFIG" ] && [ -f "$DEFAULT" ]; then
+	mkdir -p /etc/config 2>/dev/null || true
+	cp -f "$DEFAULT" "$CONFIG" 2>/dev/null || true
+	chmod 644 "$CONFIG" 2>/dev/null || true
+fi
+
+if [ "$restored" = "1" ]; then
+	rm -f /etc/config/hclient-opkg /etc/config/hclient-opkg.backup 2>/dev/null || true
+fi
+
+exit 0
